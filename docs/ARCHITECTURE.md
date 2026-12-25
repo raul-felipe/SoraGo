@@ -14,31 +14,37 @@ Build a small, mobile-friendly Japanese-first React website that fetches hourly 
 
 ## Data flow
 
-1. User chooses a location (initially manual latitude/longitude with a Japanese default).
-2. UI requests a forecast through `weatherService`.
+1. The UI starts with a default location in Japan. The user can search for a Japanese place name or postal code and select a geocoding result.
+2. UI requests a forecast for the selected coordinates through the Open-Meteo adapter.
 3. Open-Meteo adapter fetches and validates the response.
 4. Adapter converts API-specific fields into normalized forecast types.
-5. Pure domain functions classify cloud conditions and find observing windows.
-6. React components render hourly forecasts, source/model, and recommendations.
+5. Pure display helpers group forecast hours by date in Japan.
+6. React components render hourly forecasts and source/model information. Cloud recommendations and observing windows are not displayed yet.
 
 ## Suggested structure
 
 ```text
 src/
-  components/          # Location form, forecast chart, status, error states
+  components/          # Forecast overview and hourly details
   services/
     openMeteo.ts        # Open-Meteo request and response mapping
+    openMeteoGeocoding.ts # Japanese place search and response mapping
   domain/
     cloudAssessment.ts  # Pure forecast evaluation rules
+    forecastDisplay.ts  # JST grouping and display formatting
   types/
     forecast.ts         # Provider-independent types
-  hooks/
-    useForecast.ts      # Fetch lifecycle and state
+    location.ts         # Normalized location search result
   App.tsx
   main.tsx
 ```
 
 Create folders only when needed. Do not scaffold empty features.
+
+The geocoding adapter searches locations in Japan, requests Japanese labels, and
+returns an empty list when no places match. Its IDs are GeoNames location IDs.
+Open-Meteo searches place names and postal codes, not arbitrary street addresses.
+Location data attribution: [GeoNames](https://www.geonames.org).
 
 ## Normalized data contract (conceptual)
 
@@ -51,6 +57,16 @@ type CloudForecastHour = {
   highCloudPct: number | null;
 };
 
+type WeatherForecastHour = CloudForecastHour & {
+  temperatureC: number | null;
+  apparentTemperatureC: number | null;
+  dewPointC: number | null;
+  relativeHumidityPct: number | null;
+  precipitationMm: number | null;
+  windSpeedMs: number | null;
+  windDirectionDegrees: number | null;
+};
+
 type CloudForecast = {
   source: 'open-meteo';
   model: string;
@@ -58,7 +74,7 @@ type CloudForecast = {
   longitude: number;
   fetchedAt: string;
   timezone: string;
-  hours: CloudForecastHour[];
+  hours: WeatherForecastHour[];
 };
 ```
 
@@ -93,6 +109,12 @@ Missing values remain `null`. Percentages are 0–100 when present. Actual API f
 - Firebase: optional authentication, user preferences, and caching when justified.
 - Mobile: reuse TypeScript domain logic with React Native; UI will be separate.
 
-## First implementation milestone
+## Current UI milestone
 
-For one manually entered location, request a supported Open-Meteo cloud forecast and display hourly total/low/mid/high cloud values with model name, JST times, and clear loading/error states. Do not add scoring, charts, Firebase, or other features until this works.
+For a default or searched location, display a seven-day total-cloud overview and
+hourly cloud, temperature, humidity, precipitation, and wind values with model
+name, JST times, and clear loading/error states. Weather data comes from
+Open-Meteo; missing values are shown as unavailable. The Sun/Moon timeline is
+explicitly labeled fictional sample data and is not an astronomy calculation.
+Manual coordinates, scoring, real astronomy calculations, and Firebase remain
+outside this milestone.

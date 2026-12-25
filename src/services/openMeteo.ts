@@ -1,6 +1,6 @@
 import type {
   CloudForecast,
-  CloudForecastHour,
+  WeatherForecastHour,
   ForecastRequest,
 } from '../types/forecast';
 
@@ -11,18 +11,33 @@ const HOURLY_VARIABLES = [
   'cloud_cover_low',
   'cloud_cover_mid',
   'cloud_cover_high',
+  'temperature_2m',
+  'apparent_temperature',
+  'dew_point_2m',
+  'relative_humidity_2m',
+  'precipitation',
+  'wind_speed_10m',
+  'wind_direction_10m',
 ];
 
 type OpenMeteoResponse = {
   latitude?: unknown;
   longitude?: unknown;
   timezone?: unknown;
+  hourly_units?: Record<string, unknown>;
   hourly?: {
     time?: unknown;
     cloud_cover?: unknown;
     cloud_cover_low?: unknown;
     cloud_cover_mid?: unknown;
     cloud_cover_high?: unknown;
+    temperature_2m?: unknown;
+    apparent_temperature?: unknown;
+    dew_point_2m?: unknown;
+    relative_humidity_2m?: unknown;
+    precipitation?: unknown;
+    wind_speed_10m?: unknown;
+    wind_direction_10m?: unknown;
   };
   error?: unknown;
   reason?: unknown;
@@ -40,30 +55,41 @@ function assertCoordinate(name: 'latitude' | 'longitude', value: number): void {
   }
 }
 
-function normalizePercentageArray(value: unknown, length: number): Array<number | null> {
+function normalizeHourlyArray(
+  value: unknown,
+  length: number,
+  field: string,
+  minimum: number,
+  maximum: number,
+  unit: string,
+  units: Record<string, unknown> | undefined,
+): Array<number | null> {
   if (value === undefined) {
     return Array.from({ length }, () => null);
   }
 
+  if (units?.[field] !== unit) {
+    throw new Error(`Open-Meteo returned an invalid unit for ${field}`);
+  }
   if (!Array.isArray(value) || value.length !== length) {
-    throw new Error('Open-Meteo returned invalid hourly cloud coverage data');
+    throw new Error(`Open-Meteo returned invalid hourly ${field} data`);
   }
 
-  return value.map((percentage) => {
-    if (percentage === null) {
+  return value.map((item) => {
+    if (item === null) {
       return null;
     }
 
     if (
-      typeof percentage !== 'number' ||
-      !Number.isFinite(percentage) ||
-      percentage < 0 ||
-      percentage > 100
+      typeof item !== 'number' ||
+      !Number.isFinite(item) ||
+      item < minimum ||
+      item > maximum
     ) {
-      throw new Error('Open-Meteo returned an invalid cloud coverage percentage');
+      throw new Error(`Open-Meteo returned an invalid ${field} value`);
     }
 
-    return percentage;
+    return item;
   });
 }
 
@@ -72,11 +98,13 @@ function normalizeTimestamp(time: unknown): string {
     throw new Error('Open-Meteo returned an invalid forecast timestamp');
   }
 
-  if (/([zZ]|[+-]\d{2}:?\d{2})$/.test(time)) {
-    return time;
+  const normalizedTime = /([zZ]|[+-]\d{2}:?\d{2})$/.test(time)
+    ? time
+    : `${time}+09:00`;
+  if (!Number.isFinite(Date.parse(normalizedTime))) {
+    throw new Error('Open-Meteo returned an invalid forecast timestamp');
   }
-
-  return `${time}+09:00`;
+  return normalizedTime;
 }
 
 export async function getWeatherForecast({
@@ -103,6 +131,9 @@ export async function getWeatherForecast({
     models: model,
     timezone: TIMEZONE,
     forecast_days: forecastDays.toString(),
+    temperature_unit: 'celsius',
+    precipitation_unit: 'mm',
+    wind_speed_unit: 'ms',
   });
 
   const abortController = new AbortController();
@@ -160,17 +191,35 @@ export async function getWeatherForecast({
   }
 
   const times = payload.hourly.time;
-  const total = normalizePercentageArray(payload.hourly.cloud_cover, times.length);
-  const low = normalizePercentageArray(payload.hourly.cloud_cover_low, times.length);
-  const mid = normalizePercentageArray(payload.hourly.cloud_cover_mid, times.length);
-  const high = normalizePercentageArray(payload.hourly.cloud_cover_high, times.length);
+  const hourly = payload.hourly;
+  const units = payload.hourly_units;
+  const normalize = (field: keyof typeof hourly, unit: string, minimum = -Infinity, maximum = Infinity) =>
+    normalizeHourlyArray(hourly[field], times.length, field, minimum, maximum, unit, units);
+  const total = normalize('cloud_cover', '%', 0, 100);
+  const low = normalize('cloud_cover_low', '%', 0, 100);
+  const mid = normalize('cloud_cover_mid', '%', 0, 100);
+  const high = normalize('cloud_cover_high', '%', 0, 100);
+  const temperature = normalize('temperature_2m', '°C');
+  const apparent = normalize('apparent_temperature', '°C');
+  const dewPoint = normalize('dew_point_2m', '°C');
+  const humidity = normalize('relative_humidity_2m', '%', 0, 100);
+  const precipitation = normalize('precipitation', 'mm', 0);
+  const windSpeed = normalize('wind_speed_10m', 'm/s', 0);
+  const windDirection = normalize('wind_direction_10m', '°', 0, 360);
 
-  const hours: CloudForecastHour[] = times.map((time, index) => ({
+  const hours: WeatherForecastHour[] = times.map((time, index) => ({
     time: normalizeTimestamp(time),
     totalCloudPct: total[index],
     lowCloudPct: low[index],
     midCloudPct: mid[index],
     highCloudPct: high[index],
+    temperatureC: temperature[index],
+    apparentTemperatureC: apparent[index],
+    dewPointC: dewPoint[index],
+    relativeHumidityPct: humidity[index],
+    precipitationMm: precipitation[index],
+    windSpeedMs: windSpeed[index],
+    windDirectionDegrees: windDirection[index],
   }));
 
   if (hours.length === 0) {
@@ -184,6 +233,14 @@ export async function getWeatherForecast({
     longitude: payload.longitude,
     fetchedAt: new Date().toISOString(),
     timezone: TIMEZONE,
+    units: {
+      cloudCover: '%',
+      temperature: '°C',
+      relativeHumidity: '%',
+      precipitation: 'mm',
+      windSpeed: 'm/s',
+      windDirection: '°',
+    },
     hours,
   };
 }

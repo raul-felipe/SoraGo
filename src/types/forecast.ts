@@ -8,6 +8,16 @@ export type CloudForecastHour = {
   highCloudPct: number | null;
 };
 
+export type WeatherForecastHour = CloudForecastHour & {
+  temperatureC: number | null;
+  apparentTemperatureC: number | null;
+  dewPointC: number | null;
+  relativeHumidityPct: number | null;
+  precipitationMm: number | null;
+  windSpeedMs: number | null;
+  windDirectionDegrees: number | null;
+};
+
 export type CloudForecast = {
   source: 'open-meteo';
   model: string;
@@ -15,7 +25,15 @@ export type CloudForecast = {
   longitude: number;
   fetchedAt: string;
   timezone: 'Asia/Tokyo';
-  hours: CloudForecastHour[];
+  units: {
+    cloudCover: '%';
+    temperature: '°C';
+    relativeHumidity: '%';
+    precipitation: 'mm';
+    windSpeed: 'm/s';
+    windDirection: '°';
+  };
+  hours: WeatherForecastHour[];
 };
 
 export type ForecastRequest = {
