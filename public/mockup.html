@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SoraGo - Forecast Mockup</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+      :root {
+        --ink: #1c3155;
+        --muted: #71809c;
+        --border: #e5eaf3;
+        --row-height: 34px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f6f8fc;
+        color: var(--ink);
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+
+      .shell {
+        max-width: 1560px;
+        margin: auto;
+        padding: 20px;
+      }
+
+      .surface {
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        box-shadow: 0 6px 24px #22386b0b;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      /* Seven-day cloud overview */
+
+      .overview-scroll {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+
+      .overview-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        min-width: max-content;
+      }
+
+      .overview-row:nth-child(even) {
+        background: #f8faff;
+      }
+
+      .overview-label {
+        width: 115px;
+        min-width: 115px;
+        font-size: 13px;
+        font-weight: 700;
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: #f8faff;
+        padding: 7px;
+        border-radius: 8px;
+      }
+
+      .overview-hours {
+        display: grid;
+        grid-template-columns: repeat(24, 42px);
+        gap: 3px;
+      }
+
+      .hour-heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        border-radius: 8px;
+        background: #edf1fa;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .cloud-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 650;
+        color: #243348;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Continuous detailed forecast */
+
+      .detail-layout {
+        overflow-x: auto;
+        background: white;
+      }
+
+      .weather-table {
+        width: 100%;
+        min-width: 1050px;
+        border-collapse: collapse;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .weather-table th,
+      .weather-table td {
+        box-sizing: border-box;
+        height: var(--row-height);
+        padding: 4px 8px;
+        text-align: center;
+        border-bottom: 1px solid #f0f3f8;
+        white-space: nowrap;
+      }
+
+      .weather-table thead th {
+        height: 43px;
+        background: #edf1fa;
+        color: #33476d;
+        font-weight: 700;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 3;
+      }
+
+      .weather-table tbody tr:nth-child(even) {
+        background: #fafbfe;
+      }
+
+      .weather-table .time {
+        font-weight: 700;
+        color: #3a4e70;
+        background: #f5f7fb;
+      }
+
+      /* Slim Sun/Moon timeline */
+
+      .weather-table .astro-column {
+        width: 14px;
+        min-width: 14px;
+        max-width: 14px;
+        padding: 0;
+        border: none;
+      }
+
+      .weather-table .astro-gap {
+        width: 4px;
+        min-width: 4px;
+        max-width: 4px;
+        padding: 0;
+        border: none;
+        background: white;
+      }
+
+      .weather-table .astro-track {
+        display: block;
+        width: 14px;
+        height: var(--row-height);
+      }
+
+      /* Sun states */
+
+      .sun-day {
+        background: #f6d778;
+      }
+
+      .sun-twilight {
+        background: #dba9a1;
+      }
+
+      .sun-dark {
+        background: #34476e;
+      }
+
+      /* Moon states */
+
+      .moon-up {
+        background: #a6b5d9;
+      }
+
+      .moon-down {
+        background: #e9edf5;
+      }
+
+      /* Date separators */
+
+      .weather-table .date-divider td {
+        height: 38px;
+        padding: 8px 14px;
+        text-align: left;
+        background: #edf2fb;
+        border-top: 2px solid #c8d3e7;
+        font-weight: 800;
+        font-size: 13px;
+      }
+
+      .weather-table .date-divider .astro-empty {
+        padding: 0;
+        border: none;
+        background: #edf2fb;
+      }
+
+      /* Weather values */
+
+      .cloud-value {
+        display: block;
+        min-width: 36px;
+        padding: 5px 3px;
+        border-radius: 4px;
+        font-weight: 700;
+        color: #243348;
+      }
+
+      .wind-arrow {
+        font-size: 17px;
+        color: #5873a2;
+      }
+
+      /* Legends */
+
+      .legend-gradient {
+        width: 140px;
+        height: 12px;
+        border-radius: 6px;
+        background: linear-gradient(to right, #78d9a5, #f8e08a, #f28b82);
+      }
+
+      .astro-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .legend-square {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-right: 4px;
+      }
+
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #6ca4f4;
+        outline-offset: 2px;
+      }
+
+      @media (max-width: 640px) {
+        .shell {
+          padding: 10px;
+        }
+
+        .overview-label {
+          width: 90px;
+          min-width: 90px;
+        }
+
+        .weather-table {
+          min-width: 950px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="shell">
+      <!-- Header -->
+      <header
+        class="flex flex-wrap justify-between gap-3 items-center border-b border-slate-200 pb-3"
+      >
+        <div class="flex flex-wrap gap-3 items-baseline">
+          <h1 class="text-3xl font-extrabold tracking-tight">
+            SoraGo<span class="text-amber-400">✦</span>
+          </h1>
+
+          <span class="text-sm muted"> ソラゴー | 天体観測の雲量予報 </span>
+        </div>
+
+        <span class="text-xs rounded-lg bg-rose-100 text-rose-800 px-3 py-1.5">
+          サンプルデータ
+        </span>
+      </header>
+
+      <!-- Navigation -->
+      <nav class="border-b border-slate-200 mb-4">
+        <button
+          type="button"
+          class="border-b-2 border-indigo-700 text-indigo-800 font-bold px-5 py-2"
+        >
+          予報
+        </button>
+      </nav>
+
+      <!-- Location -->
+      <form id="placeForm" class="flex flex-wrap items-center gap-2">
+        <label for="place" class="text-sm font-semibold">
+          観測場所を検索
+        </label>
+
+        <input
+          id="place"
+          value="百合ヶ丘"
+          class="bg-white border border-slate-300 rounded-xl px-3 py-2 flex-1 min-w-44 max-w-sm"
+        />
+
+        <button
+          type="submit"
+          class="bg-indigo-800 text-white rounded-xl px-5 py-2 font-semibold"
+        >
+          検索
+        </button>
+      </form>
+
+      <div
+        id="locationInfo"
+        class="text-xs sm:text-sm muted mt-3 mb-6 flex flex-wrap gap-x-4 gap-y-1"
+      >
+        <span>神奈川県川崎市麻生区 百合丘</span>
+        <span>35.6047, 139.5171</span>
+        <span>標高: 未取得</span>
+        <span>ボートル階級: 未取得</span>
+      </div>
+
+      <!-- Seven-day overview -->
+      <section>
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+          <h2 class="text-2xl font-extrabold">
+            7日間の雲量
+            <small class="text-xs font-normal muted"> JST / 日本標準時 </small>
+          </h2>
+
+          <div class="flex items-center gap-2 text-xs">
+            <span>0%</span>
+            <div class="legend-gradient"></div>
+            <span>100%</span>
+          </div>
+        </div>
+
+        <div class="surface p-2">
+          <div id="overview" class="overview-scroll"></div>
+        </div>
+      </section>
+
+      <!-- Detailed forecast -->
+      <section class="mt-8">
+        <h2 class="text-2xl font-extrabold mb-2">詳細予報</h2>
+
+        <p class="text-xs muted mb-3">時間は縦方向 · 7日間連続表示</p>
+
+        <div class="astro-legend mb-4">
+          <span> <i class="legend-square sun-day"></i>昼 </span>
+          <span> <i class="legend-square sun-twilight"></i>薄明 </span>
+          <span> <i class="legend-square sun-dark"></i>天文夜 </span>
+          <span> <i class="legend-square moon-up"></i>月が地平線上 </span>
+          <span> <i class="legend-square moon-down"></i>月が地平線下 </span>
+        </div>
+
+        <div class="surface detail-layout">
+          <table class="weather-table">
+            <thead>
+              <tr>
+                <!-- Sun/Moon tracks -->
+                <th class="astro-column" title="太陽"></th>
+                <th class="astro-gap"></th>
+                <th class="astro-column" title="月"></th>
+
+                <!-- Weather columns -->
+                <th>時刻</th>
+                <th>全雲量<br />%</th>
+                <th>下層<br />%</th>
+                <th>中層<br />%</th>
+                <th>上層<br />%</th>
+                <th>気温<br />°C</th>
+                <th>体感<br />°C</th>
+                <th>露点<br />°C</th>
+                <th>湿度<br />%</th>
+                <th>降水<br />mm</th>
+                <th>風速<br />m/s</th>
+                <th>風向</th>
+              </tr>
+            </thead>
+
+            <tbody id="weatherBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="text-xs muted mt-5">
+        ※ 全てUI確認用の架空データです。
+        太陽・月の時刻も実際の天文計算ではありません。 Open-Meteo
+        APIには接続していません。
+      </p>
+    </main>
+
+    <script>
+      // -------------------------------------------
+      // Dummy data
+      // -------------------------------------------
+
+      const dates = Array.from({ length: 7 }, (_, d) => {
+        const date = new Date();
+        date.setDate(date.getDate() + d);
+
+        return `${date.getMonth() + 1}/${date.getDate()}`;
+      });
+
+      const hour = (h) => String(h).padStart(2, '0');
+
+      function cloud(d, h) {
+        const i = d * 24 + h;
+
+        return Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(48 + 28 * Math.sin(i * 0.17) + 17 * Math.cos(i * 0.049))
+          )
+        );
+      }
+
+      // Green -> Yellow -> Red
+      function cloudColor(value) {
+        const n = Math.max(0, Math.min(100, value));
+
+        const hue = n <= 50 ? 140 - (n / 50) * 95 : 45 - ((n - 50) / 50) * 40;
+
+        return `hsl(${hue}, 75%, 78%)`;
+      }
+
+      function cloudCell(value) {
+        return `
+      <span class="cloud-value"
+            style="background:${cloudColor(value)}">
+        ${value}
+      </span>
+    `;
+      }
+
+      // -------------------------------------------
+      // Seven-day overview
+      // -------------------------------------------
+
+      const overview = document.getElementById('overview');
+
+      const hourHeaders = Array.from(
+        { length: 24 },
+        (_, h) => `<span class="hour-heading">${hour(h)}</span>`
+      ).join('');
+
+      overview.innerHTML = `
+    <div class="overview-row">
+      <div class="overview-label">時刻 (JST)</div>
+      <div class="overview-hours">${hourHeaders}</div>
+    </div>
+
+    ${dates
+      .map(
+        (date, d) => `
+      <div class="overview-row">
+
+        <div class="overview-label">
+          ${date}${d === 0 ? ' (今日)' : ''}
+        </div>
+
+        <div class="overview-hours">
+          ${Array.from({ length: 24 }, (_, h) => {
+            const value = cloud(d, h);
+
+            return `
+              <span class="cloud-cell"
+                    style="background:${cloudColor(value)}">
+                ${value}
+              </span>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `
+      )
+      .join('')}
+  `;
+
+      // -------------------------------------------
+      // Fictional Sun/Moon schedules
+      // -------------------------------------------
+
+      function sunState(h) {
+        if (h >= 7 && h < 17) return 'sun-day';
+
+        if ([5, 6, 17, 18].includes(h)) {
+          return 'sun-twilight';
+        }
+
+        return 'sun-dark';
+      }
+
+      function moonState(d, h) {
+        const start = (18 + d) % 24;
+        const elapsed = (h - start + 24) % 24;
+
+        return elapsed < 10 ? 'moon-up' : 'moon-down';
+      }
+
+      // -------------------------------------------
+      // Weather table
+      // -------------------------------------------
+
+      const directions = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+
+      function weatherRow(d, h) {
+        const i = d * 24 + h;
+
+        const total = cloud(d, h);
+        const low = Math.round(total * 0.43);
+        const mid = Math.round(total * 0.59);
+        const high = Math.round(total * 0.34);
+
+        const temp = (8 + 5 * Math.sin(i * 0.26)).toFixed(1);
+        const apparent = (6 + 5 * Math.sin(i * 0.26)).toFixed(1);
+        const dew = (2 + 3 * Math.sin(i * 0.21)).toFixed(1);
+
+        const humidity = Math.round(65 + 20 * Math.cos(i * 0.19));
+
+        const precipitation = total > 83 ? '0.4' : '0.0';
+
+        const wind = (2 + 2 * Math.abs(Math.sin(i * 0.15))).toFixed(1);
+
+        const direction = directions[Math.floor(i / 5) % 8];
+
+        return `
+      <tr>
+        <!-- Sun -->
+        <td class="astro-column">
+          <span class="astro-track ${sunState(h)}"></span>
+        </td>
+
+        <td class="astro-gap"></td>
+
+        <!-- Moon -->
+        <td class="astro-column">
+          <span class="astro-track ${moonState(d, h)}"></span>
+        </td>
+
+        <!-- Weather -->
+        <td class="time">${hour(h)}:00</td>
+        <td>${cloudCell(total)}</td>
+        <td>${cloudCell(low)}</td>
+        <td>${cloudCell(mid)}</td>
+        <td>${cloudCell(high)}</td>
+        <td>${temp}</td>
+        <td>${apparent}</td>
+        <td>${dew}</td>
+        <td>${humidity}</td>
+        <td>${precipitation}</td>
+        <td>${wind}</td>
+        <td>
+          <span class="wind-arrow">${direction}</span>
+        </td>
+      </tr>
+    `;
+      }
+
+      const weatherBody = document.getElementById('weatherBody');
+
+      weatherBody.innerHTML = dates
+        .map(
+          (date, d) => `
+    <tr class="date-divider">
+
+      <td class="astro-empty" colspan="3"></td>
+
+      <td colspan="12">
+        ${date}${d === 0 ? '（今日）' : ''}
+      </td>
+    </tr>
+
+    ${Array.from({ length: 24 }, (_, h) => weatherRow(d, h)).join('')}
+  `
+        )
+        .join('');
+
+      // -------------------------------------------
+      // Location search demo
+      // -------------------------------------------
+
+      document
+        .getElementById('placeForm')
+        .addEventListener('submit', (event) => {
+          event.preventDefault();
+
+          const value = document.getElementById('place').value.trim();
+
+          document.getElementById('locationInfo').textContent = value
+            ? `${value}（検索デモのみ。予報は変わりません）`
+            : '場所を入力してください';
+        });
+    </script>
+  </body>
+</html>
