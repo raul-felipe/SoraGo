@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ForecastView } from './components/ForecastView';
 import { getWeatherForecast } from './services/openMeteo';
 import { searchLocations } from './services/openMeteoGeocoding';
-import type { CloudForecast } from './types/forecast';
+import type { CloudForecast, JmaForecastModel } from './types/forecast';
 import type { LocationSearchResult } from './types/location';
 import './App.css';
 
@@ -31,6 +31,7 @@ function App() {
   const [searchError, setSearchError] = useState('');
   const searchRequest = useRef(0);
   const [forecast, setForecast] = useState<CloudForecast | null>(null);
+  const [model, setModel] = useState<JmaForecastModel>('jma_gsm');
   const [forecastLoading, setForecastLoading] = useState(true);
   const [forecastError, setForecastError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -45,6 +46,7 @@ function App() {
         const data = await getWeatherForecast({
           latitude: location.latitude,
           longitude: location.longitude,
+          model,
         });
         if (active) setForecast(data);
       } catch (error) {
@@ -58,7 +60,15 @@ function App() {
     }
     void loadForecast();
     return () => { active = false; };
-  }, [location, retry]);
+  }, [location, model, retry]);
+
+  function selectModel(nextModel: JmaForecastModel) {
+    if (model === nextModel) return;
+    setForecast(null);
+    setForecastError('');
+    setForecastLoading(true);
+    setModel(nextModel);
+  }
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -172,6 +182,25 @@ function App() {
           </div>
         </section>
 
+        <fieldset className="model-selector" aria-describedby="model-description">
+          <legend>予報モデル</legend>
+          <div className="model-options">
+            <label>
+              <input type="radio" name="forecast-model" value="jma_gsm" checked={model === 'jma_gsm'} onChange={() => selectModel('jma_gsm')} />
+              <span>GSM</span>
+            </label>
+            <label>
+              <input type="radio" name="forecast-model" value="jma_msm" checked={model === 'jma_msm'} onChange={() => selectModel('jma_msm')} />
+              <span>MSM</span>
+            </label>
+          </div>
+          <p id="model-description">
+            {model === 'jma_msm'
+              ? 'MSMは日本周辺の高解像度予報です。予報期間は約4日間のため、それ以降は「—」で表示されます。'
+              : 'GSMは全球予報です。6時間間隔のデータを1時間ごとに補間しています。'}
+          </p>
+        </fieldset>
+
         {forecastLoading && <p className="forecast-state" role="status">雲量予報を取得しています…</p>}
         {forecastError && (
           <div className="forecast-state" role="alert">
@@ -181,7 +210,7 @@ function App() {
             </button>
           </div>
         )}
-        {forecast && <ForecastView forecast={forecast} />}
+        {forecast && <ForecastView forecast={forecast} latitude={location.latitude} longitude={location.longitude} />}
       </main>
 
       <footer>

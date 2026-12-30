@@ -15,7 +15,7 @@ Build a small, mobile-friendly Japanese-first React website that fetches hourly 
 ## Data flow
 
 1. The UI starts with a default location in Japan. The user can search for a Japanese place name or postal code and select a geocoding result.
-2. UI requests a forecast for the selected coordinates through the Open-Meteo adapter.
+2. The user selects GSM or MSM (GSM by default); the UI requests that model for the selected coordinates through the Open-Meteo adapter.
 3. Open-Meteo adapter fetches and validates the response.
 4. Adapter converts API-specific fields into normalized forecast types.
 5. Pure display helpers group forecast hours by date in Japan.
@@ -30,6 +30,7 @@ src/
     openMeteo.ts        # Open-Meteo request and response mapping
     openMeteoGeocoding.ts # Japanese place search and response mapping
   domain/
+    astronomy.ts        # Sun and Moon position at forecast timestamps
     cloudAssessment.ts  # Pure forecast evaluation rules
     forecastDisplay.ts  # JST grouping and display formatting
   types/
@@ -45,6 +46,11 @@ The geocoding adapter searches locations in Japan, requests Japanese labels, and
 returns an empty list when no places match. Its IDs are GeoNames location IDs.
 Open-Meteo searches place names and postal codes, not arbitrary street addresses.
 Location data attribution: [GeoNames](https://www.geonames.org).
+
+The model selector requests `jma_gsm` or `jma_msm` explicitly, without combining
+them. Both request seven calendar days; MSM has an approximately four-day
+forecast horizon, and unavailable hours remain missing. Open-Meteo interpolates
+GSM's six-hourly data to hourly values.
 
 ## Normalized data contract (conceptual)
 
@@ -94,6 +100,22 @@ Missing values remain `null`. Percentages are 0–100 when present. Actual API f
 - Keep internal timestamps unambiguous; do not assume browser timezone equals Japan.
 - Keep user-facing strings centralized enough to support English later.
 
+## Sun and Moon timeline
+
+The timeline is computed locally with Astronomy Engine at the selected location,
+not the weather model's grid coordinates. Each row represents the state at its
+forecast timestamp, not the entire following hour. Sun states use geometric
+center altitude: day at or above -50 arcminutes, astronomical night at or
+below -18 degrees, and twilight in between. Moon states use the apparent
+(refraction-adjusted) altitude of the Moon's center. These calculations assume
+a sea-level observer and an unobstructed, level horizon; terrain, buildings, and
+local atmospheric conditions are not modeled.
+
+Open-Meteo provides daily sunrise, sunset, moonrise, and moonset fields, but
+the timeline also requires astronomical twilight and an instantaneous Moon
+state. Astronomy Engine supplies both tracks consistently without another
+network request.
+
 ## Error handling and testing
 
 - Handle HTTP errors, timeouts, invalid payloads, missing fields, and empty forecasts.
@@ -103,7 +125,7 @@ Missing values remain `null`. Percentages are 0–100 when present. Actual API f
 
 ## Future extension boundaries (not MVP)
 
-- Astronomy engine: twilight, Moon, target visibility.
+- Astronomy engine: target visibility.
 - Equipment engine: saved setups, field of view, suitability.
 - Seeing engine: separate research/validation effort.
 - Firebase: optional authentication, user preferences, and caching when justified.
@@ -114,7 +136,7 @@ Missing values remain `null`. Percentages are 0–100 when present. Actual API f
 For a default or searched location, display a seven-day total-cloud overview and
 hourly cloud, temperature, humidity, precipitation, and wind values with model
 name, JST times, and clear loading/error states. Weather data comes from
-Open-Meteo; missing values are shown as unavailable. The Sun/Moon timeline is
-explicitly labeled fictional sample data and is not an astronomy calculation.
-Manual coordinates, scoring, real astronomy calculations, and Firebase remain
+Open-Meteo; missing values are shown as unavailable. The Sun/Moon timeline uses
+Astronomy Engine as described above.
+Manual coordinates, scoring, target visibility, and Firebase remain
 outside this milestone.

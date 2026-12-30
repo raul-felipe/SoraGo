@@ -69,6 +69,24 @@ test('requests and normalizes weather fields, units and missing values', async (
   assert.equal(result.hours[1].windDirectionDegrees, null);
 });
 
+test('requests the selected JMA model without substituting missing values', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    latitude: 35.6, longitude: 139.5, timezone: 'Asia/Tokyo',
+    hourly_units: { cloud_cover: '%' },
+    hourly: { time: ['2026-12-29T00:00', '2027-01-03T00:00'], cloud_cover: [30, null] },
+  }));
+  for (const model of ['jma_gsm', 'jma_msm'] as const) {
+    const result = await getWeatherForecast({ latitude: 35.6, longitude: 139.5, model });
+    const call = fetchMock.mock.calls[fetchMock.mock.callCount() - 1];
+    const url = new URL(String(call.arguments[0]));
+    assert.equal(url.searchParams.get('models'), model);
+    assert.equal(url.searchParams.get('forecast_days'), '7');
+    assert.equal(result.model, model);
+    assert.equal(result.hours[0].totalCloudPct, 30);
+    assert.equal(result.hours[1].totalCloudPct, null);
+  }
+});
+
 test('rejects unexpected units and out-of-range weather values', async (t) => {
   const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({
     latitude: 35.6, longitude: 139.5, timezone: 'Asia/Tokyo',

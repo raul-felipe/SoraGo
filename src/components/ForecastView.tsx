@@ -1,8 +1,24 @@
+import { useMemo } from 'react';
+import { getSkyState } from '../domain/astronomy';
+import type { SkyState } from '../domain/astronomy';
 import { formatForecastDate, formatForecastTime, groupForecastByJapanDay } from '../domain/forecastDisplay';
 import type { CloudForecast } from '../types/forecast';
 
 type ForecastViewProps = {
   forecast: CloudForecast;
+  latitude: number;
+  longitude: number;
+};
+
+const SUN_STATES: Record<SkyState['sun'], { className: string; label: string }> = {
+  day: { className: 'sun-day', label: '昼' },
+  twilight: { className: 'sun-twilight', label: '薄明' },
+  night: { className: 'sun-dark', label: '天文夜' },
+};
+
+const MOON_STATES: Record<SkyState['moon'], { className: string; label: string }> = {
+  up: { className: 'moon-up', label: '地平線上' },
+  down: { className: 'moon-down', label: '地平線下' },
 };
 
 function CloudValue({ value }: { value: number | null }) {
@@ -36,23 +52,15 @@ function windDirection(value: number | null): { arrow: string; label: string } |
   return directions[Math.round(value / 45) % directions.length];
 }
 
-function sampleSunState(hour: number): { className: string; label: string } {
-  if (hour >= 7 && hour < 17) return { className: 'sun-day', label: '昼' };
-  if (hour === 5 || hour === 6 || hour === 17 || hour === 18) {
-    return { className: 'sun-twilight', label: '薄明' };
-  }
-  return { className: 'sun-dark', label: '天文夜' };
-}
-
-function sampleMoonState(dayIndex: number, hour: number): { className: string; label: string } {
-  const start = (18 + dayIndex) % 24;
-  return (hour - start + 24) % 24 < 10
-    ? { className: 'moon-up', label: '地平線上' }
-    : { className: 'moon-down', label: '地平線下' };
-}
-
-export function ForecastView({ forecast }: ForecastViewProps) {
+export function ForecastView({ forecast, latitude, longitude }: ForecastViewProps) {
   const days = groupForecastByJapanDay(forecast.hours);
+  const skyStates = useMemo(
+    () => new Map(forecast.hours.map((hour) => [
+      hour.time,
+      getSkyState(hour.time, latitude, longitude),
+    ])),
+    [forecast.hours, latitude, longitude],
+  );
   const updatedAt = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo',
     month: 'numeric',
@@ -117,21 +125,21 @@ export function ForecastView({ forecast }: ForecastViewProps) {
             <p className="section-description">時間は縦方向・7日間連続表示。降水量はその時刻までの1時間の合計です。</p>
           </div>
         </div>
-        <p className="sample-warning"><strong>太陽・月のタイムラインは架空のサンプルです。</strong>実際の位置や時刻ではありません。観測計画には使用しないでください。</p>
-        <div className="astro-legend" aria-label="架空の太陽・月のタイムラインの凡例">
+        <p className="data-note astronomy-note">太陽・月は選択地点の各時刻の計算値です。薄明は日没から天文夜まで（またはその逆）、月は中心の位置を示します。海抜0mと平坦な地平線を仮定しており、地形や建物は考慮していません。</p>
+        <div className="astro-legend" aria-label="太陽・月のタイムラインの凡例">
           <span><i className="legend-square sun-day" aria-hidden="true" />昼</span>
           <span><i className="legend-square sun-twilight" aria-hidden="true" />薄明</span>
           <span><i className="legend-square sun-dark" aria-hidden="true" />天文夜</span>
-          <span><i className="legend-square moon-up" aria-hidden="true" />月が地平線上</span>
-          <span><i className="legend-square moon-down" aria-hidden="true" />月が地平線下</span>
+          <span><i className="legend-square moon-up" aria-hidden="true" />月の中心が地平線上</span>
+          <span><i className="legend-square moon-down" aria-hidden="true" />月の中心が地平線下</span>
         </div>
         <div className="surface table-scroll" tabIndex={0} role="region" aria-label="時間ごとの詳細予報">
           <table className="detail-table">
             <thead>
               <tr>
-                <th scope="col" className="astro-column"><span className="visually-hidden">太陽（架空）</span></th>
+                <th scope="col" className="astro-column"><span className="visually-hidden">太陽</span></th>
                 <th className="astro-gap" aria-hidden="true" />
-                <th scope="col" className="astro-column"><span className="visually-hidden">月（架空）</span></th>
+                <th scope="col" className="astro-column"><span className="visually-hidden">月の中心</span></th>
                 <th scope="col">時刻（JST）</th>
                 <th scope="col">全雲量<br />%</th>
                 <th scope="col">下層<br />%</th>
@@ -146,19 +154,20 @@ export function ForecastView({ forecast }: ForecastViewProps) {
                 <th scope="col">風向</th>
               </tr>
             </thead>
-            {days.map((day, dayIndex) => (
+            {days.map((day) => (
               <tbody key={day.date}>
-                <tr className="date-row"><th colSpan={15} scope="colgroup">{formatForecastDate(day.hours[0].time)} <span className="sample-inline">太陽・月は架空</span></th></tr>
+                <tr className="date-row"><th colSpan={15} scope="colgroup">{formatForecastDate(day.hours[0].time)}</th></tr>
                 {day.hours.map((hour) => {
-                  const hourOfDay = Number(formatForecastTime(hour.time).slice(0, 2));
-                  const sun = sampleSunState(hourOfDay);
-                  const moon = sampleMoonState(dayIndex, hourOfDay);
+                  const sky = skyStates.get(hour.time);
+                  if (!sky) throw new Error(`Missing sky state for ${hour.time}`);
+                  const sun = SUN_STATES[sky.sun];
+                  const moon = MOON_STATES[sky.moon];
                   const wind = windDirection(hour.windDirectionDegrees);
                   return (
                     <tr key={hour.time}>
-                      <td className="astro-column" aria-label={`太陽：${sun.label}（架空）`}><span className={`astro-track ${sun.className}`} aria-hidden="true" /></td>
+                      <td className="astro-column" aria-label={`太陽：${sun.label}`}><span className={`astro-track ${sun.className}`} aria-hidden="true" /></td>
                       <td className="astro-gap" aria-hidden="true" />
-                      <td className="astro-column" aria-label={`月：${moon.label}（架空）`}><span className={`astro-track ${moon.className}`} aria-hidden="true" /></td>
+                      <td className="astro-column" aria-label={`月の中心：${moon.label}`}><span className={`astro-track ${moon.className}`} aria-hidden="true" /></td>
                       <th scope="row">{formatForecastTime(hour.time)}</th>
                       <td><CloudValue value={hour.totalCloudPct} /></td>
                       <td><CloudValue value={hour.lowCloudPct} /></td>

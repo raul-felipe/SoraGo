@@ -1,5 +1,7 @@
 export type CloudAssessmentStatus = 'GO' | 'MAYBE' | 'NO_GO' | 'UNKNOWN';
 
+export type JmaForecastModel = 'jma_gsm' | 'jma_msm';
+
 export type CloudForecastHour = {
   time: string;
   totalCloudPct: number | null;
